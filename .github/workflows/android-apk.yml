@@ -1,0 +1,85 @@
+# A personal Android build of this fork: the on-phone app ("Use on this phone only") with the USDA
+# catalogue, the Google Play flavour (no self-updater: the official updater would fetch an APK
+# signed with another key, which Android refuses to install over this one), signed with a key made
+# for this run, and published as the latest GitHub release of this repository.
+#   https://github.com/<owner>/<repo>/releases/latest/download/openNutrition.apk
+# Each run makes a new key, so a newer build of this workflow installs only after uninstalling the
+# older one (export the diary first: Settings → Your data).
+name: Android APK (personal build)
+
+on:
+  push:
+    branches: [claude/pensive-hawking-7at1hf]
+    paths: ['.github/workflows/android-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+
+      - run: npm ci --no-audit --no-fund
+
+      # The bigger catalogue (about 13,000 foods): USDA SR Legacy and FNDDS, public domain. If the
+      # download fails, the APK still builds with the bundled foods only.
+      - name: USDA catalogue (optional)
+        continue-on-error: true
+        run: |
+          mkdir -p imports && cd imports
+          for z in FoodData_Central_sr_legacy_food_json_2018-04.zip FoodData_Central_survey_food_json_2024-10-31.zip; do
+            curl -fsSL --retry 3 -o "$z" "https://fdc.nal.usda.gov/fdc-datasets/$z" && unzip -o -j "$z" && rm -f "$z" || echo "skipped $z"
+          done
+          ls -la
+
+      - name: On-phone app (worker, catalogue, screens)
+        run: |
+          [ -f next-env.d.ts ] || printf '/// <reference types="next" />\n/// <reference types="next/image-types/global" />\n' > next-env.d.ts
+          node scripts/local/build.mjs
+
+      - name: Shell into the Android project
+        working-directory: mobile
+        run: npm ci --no-audit --no-fund && npm run build:android
+
+      - name: Gradle (Play flavour, release)
+        working-directory: mobile/android
+        run: ./gradlew --no-daemon assemblePlayRelease
+
+      - name: Sign
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          PASS=$(openssl rand -hex 24)
+          keytool -genkeypair -keystore run.p12 -storetype PKCS12 -storepass "$PASS" -keypass "$PASS" \
+            -alias app -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=openNutrition personal build"
+          UNSIGNED=mobile/android/app/build/outputs/apk/play/release/app-play-release-unsigned.apk
+          "$BT/zipalign" -f -p 4 "$UNSIGNED" aligned.apk
+          "$BT/apksigner" sign --ks run.p12 --ks-pass "pass:$PASS" --ks-key-alias app --out openNutrition.apk aligned.apk
+          rm -f run.p12 aligned.apk openNutrition.apk.idsig
+          "$BT/apksigner" verify openNutrition.apk
+          "$BT/aapt2" dump badging openNutrition.apk | grep -E "^(package|sdkVersion|targetSdkVersion)"
+          sha256sum openNutrition.apk | tee openNutrition.apk.sha256
+
+      - name: Publish as the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(node -p "require('./mobile/package.json').version")
+          TAG="apk-$VER-build$GITHUB_RUN_NUMBER"
+          gh release create "$TAG" openNutrition.apk openNutrition.apk.sha256 \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "openNutrition $VER (personal build $GITHUB_RUN_NUMBER)" \
+            --notes "Android APK built from this fork. Runs on the phone alone, no server or account needed; the language follows the phone's. Install: open this file on the phone and allow installing from this source."

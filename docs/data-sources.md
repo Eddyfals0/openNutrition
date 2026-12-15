@@ -90,6 +90,29 @@ npm run import:csv -- --delete --id=ifct                               # the who
   unknown. Without energy, it is worked out from protein, carbs and fat (4/4/9) and marked as calculated.
 - Every food carries the table's name, licence and attribution; the about page lists each table. Rerunning
   updates the same foods. Diary entries keep their numbers when a table is deleted.
+- Spanish headers work too: `nombre`/`alimento`, `código`, `grupo`, `marca`, `porción` with `medida casera`,
+  `energía` or `valor energético` (kcal or kJ), `proteínas`, `hidratos de carbono`/`carbohidratos`,
+  `grasas`/`lípidos`, `grasas saturadas`/`ácidos grasos saturados`, `azúcares`, `fibra`, `sal`, `sodio` and the
+  common minerals and vitamins (`hierro`, `calcio`, `vitamina C`, ...). Accents and "por 100 g" are ignored.
+  Pass `--lang=es` so the foods are marked as Spanish.
+
+### Spanish-language tables and their licences
+
+None of the well-known Spanish-language tables may be shipped in this repository, so none is. What each
+allows (checked December 2026; read the current terms before you import):
+
+| Table | Terms | What that means here |
+| --- | --- | --- |
+| BEDCA (Spain, AESAN), https://www.bedca.net | Personal, educational or non-commercial use with the citation "AESAN/BEDCA Base de Datos Española de Composición de Alimentos v1.0 (2010)"; values may not be altered; any other electronic use, redistribution or incorporation into other software needs AESAN's written permission ([UsoBD.pdf](https://www.bedca.net/bdpub/UsoBD.pdf)) | Only on a private, non-commercial server, and only after you have checked that your use fits; ask AESAN otherwise |
+| SMAE, Sistema Mexicano de Alimentos Equivalentes | A book sold by Fomento de Nutrición y Salud; all rights reserved | Do not import it into a server others use |
+| Tabla de composición de alimentos extendida 2019 (INCMNSZ, published through CONABIO SiAgro) | No licence stated | Ask INCMNSZ/CONABIO before importing |
+
+For BEDCA on a private server, for example:
+
+```sh
+npm run import:csv -- ./imports/bedca.csv --name="BEDCA" --id=bedca --lang=es --license="AESAN/BEDCA, non-commercial use" \
+  --attribution="AESAN/BEDCA Base de Datos Española de Composición de Alimentos v1.0 (2010)" --url=https://www.bedca.net
+```
 
 ## NIH DSLD
 

@@ -53,4 +53,32 @@ Rösti;600;2,5;tr;<0,5
     expect(f!.nutrientFlags.fat).toBe('trace')
     expect(f!.nutrients.sugars).toBe(0.5)
   })
+
+  it('reads Spanish headers (BEDCA, SMAE and labels)', () => {
+    expect(key('Energía (kcal)')).toBe('energia')
+    expect(key('Energía (kJ)')).toBe('energy_kj')
+    expect(key('Valor energético (kJ)')).toBe('energy_kj')
+    expect(key('Proteínas (g por 100 g)')).toBe('proteinas')
+    expect(key('Hidratos de carbono por 100 g')).toBe('hidratos_de_carbono')
+    expect(key('Ácidos grasos saturados totales (g)')).toBe('acidos_grasos_saturados_totales')
+    expect(key('Fósforo en mg')).toBe('fosforo')
+    expect([...mapHeader(['Código', 'Nombre del alimento', 'Grupo', 'Energía (kcal)', 'Proteína total', 'Hidratos de carbono', 'Lípidos totales', 'Fibra dietética total', 'Azúcares', 'Sodio (mg)', 'Hierro', 'Vitamina C', 'Notas']).values()])
+      .toEqual(['id', 'name', 'category', 'energy', 'protein', 'carbohydrate', 'fat', 'fibre', 'sugars', 'sodium', 'iron', 'vitamin_c'])
+  })
+
+  it('turns a Spanish table with semicolons and decimal commas into foods', () => {
+    const es: CsvDataset = { id: 'tabla-es', name: 'Tabla de prueba', license: 'CC-BY-4.0', attribution: '', per: 'g', language: 'es' }
+    const [tortilla] = rows(
+      `
+Código;Nombre;Valor energético (kJ);Proteínas (g);Hidratos de carbono (g);Grasas (g);Grasas saturadas (g);Sal (g);Porción (g);Medida casera
+T1;Tortilla de maíz;900;5,7;44,6;2,9;tr;0,1;30;1 pieza
+`,
+      es,
+    )
+    expect(tortilla).toMatchObject({ sourceId: 'tabla-es:T1', name: 'Tortilla de maíz', language: 'es', attribution: 'Tabla de prueba' })
+    expect(tortilla!.nutrients).toMatchObject({ protein: 5.7, carbohydrate: 44.6, fat: 2.9, saturated_fat: 0, sodium: 40 })
+    expect(tortilla!.nutrients.energy).toBeCloseTo(215.1, 1)
+    expect(tortilla!.nutrientFlags).toMatchObject({ energy: 'derived', saturated_fat: 'trace', sodium: 'derived' })
+    expect(tortilla!.servings).toEqual([{ id: 'csv', label: '1 pieza', quantity: 30, unit: 'g' }])
+  })
 })

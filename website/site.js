@@ -52,7 +52,7 @@ function panel({ opener, panelEl, flag, closeBtn }) {
     if (open) {
       // The close button first: it is the answer to "how do I get out of this".
       const first = panelEl.querySelector(closeBtn) || panelEl.querySelector(FOCUSABLE)
-      first && first.focus({ preventScroll: true })
+      first?.focus({ preventScroll: true })
     } else if (lastFocus && document.contains(lastFocus)) {
       lastFocus.focus({ preventScroll: true })
     }

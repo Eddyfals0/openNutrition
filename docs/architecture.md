@@ -8,7 +8,7 @@ src/
   app/                 UI routes ((app) signed-in, (auth), (public)) and api/v1 route handlers
   components/          design system and shared UI (openGym idiom)
   db/                  schema.ts (all tables) and the Postgres / PGlite client
-  i18n/                en.ts plus de, fr, it, es, pt (every pack defines every key; the compiler checks)
+  i18n/                en.ts plus de, fr, it, es, pt, vi, zh, zh-Hant (every pack defines every key; the compiler checks)
   lib/nutrients/       registry (codes + canonical units), units, calculation engine  <- pure
   lib/barcode.ts       GTIN normalisation (EAN-13/8, UPC-A/E)
   lib/client/          browser API client, cache, formatting, food category names, page stack, edge swipe

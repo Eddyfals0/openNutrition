@@ -39,19 +39,47 @@ const ALIASES: Record<string, Field> = {
   sugar: 'sugars', sugars: 'sugars', total_sugars: 'sugars',
   fiber: 'fibre', fibre: 'fibre', dietary_fiber: 'fibre', dietary_fibre: 'fibre',
   salt: 'salt',
+  // Spanish headers (BEDCA, SMAE, the tables of Latin America and labels): accents are gone after key()
+  codigo: 'id', id_alimento: 'id', codigo_alimento: 'id', codigo_del_alimento: 'id',
+  nombre: 'name', alimento: 'name', nombre_alimento: 'name', nombre_del_alimento: 'name', descripcion: 'name', producto: 'name', nombre_producto: 'name',
+  marca: 'brand', fabricante: 'brand',
+  categoria: 'category', grupo: 'category', grupo_alimentos: 'category', grupo_de_alimentos: 'category', subgrupo: 'category',
+  codigo_de_barras: 'barcode', codigo_barras: 'barcode',
+  porcion: 'servingG', racion: 'servingG', porcion_g: 'servingG', racion_g: 'servingG', tamano_porcion: 'servingG', tamano_de_porcion: 'servingG', peso_porcion: 'servingG', peso_neto: 'servingG',
+  nombre_porcion: 'servingName', nombre_racion: 'servingName', medida_casera: 'servingName',
+  energia: 'energy', calorias: 'energy', valor_energetico: 'energy', energia_total: 'energy',
+  proteina: 'protein', proteinas: 'protein', proteina_total: 'protein', proteinas_totales: 'protein',
+  hidratos_de_carbono: 'carbohydrate', hidratos_de_carbono_totales: 'carbohydrate', hidratos: 'carbohydrate', carbohidratos: 'carbohydrate', carbohidratos_totales: 'carbohydrate', hidratos_de_carbono_disponibles: 'carbohydrate',
+  grasa: 'fat', grasas: 'fat', grasa_total: 'fat', grasas_totales: 'fat', lipidos: 'fat', lipidos_totales: 'fat', lipidos_totales_grasa: 'fat',
+  grasa_saturada: 'saturated_fat', grasas_saturadas: 'saturated_fat', acidos_grasos_saturados: 'saturated_fat', acidos_grasos_saturados_totales: 'saturated_fat', ags: 'saturated_fat',
+  grasa_monoinsaturada: 'monounsaturated_fat', grasas_monoinsaturadas: 'monounsaturated_fat', acidos_grasos_monoinsaturados: 'monounsaturated_fat', acidos_grasos_monoinsaturados_totales: 'monounsaturated_fat', agm: 'monounsaturated_fat',
+  grasa_poliinsaturada: 'polyunsaturated_fat', grasas_poliinsaturadas: 'polyunsaturated_fat', acidos_grasos_poliinsaturados: 'polyunsaturated_fat', acidos_grasos_poliinsaturados_totales: 'polyunsaturated_fat', agp: 'polyunsaturated_fat',
+  grasas_trans: 'trans_fat', grasa_trans: 'trans_fat', acidos_grasos_trans: 'trans_fat', acidos_grasos_trans_totales: 'trans_fat',
+  azucar: 'sugars', azucares: 'sugars', azucares_totales: 'sugars',
+  fibra: 'fibre', fibra_dietetica: 'fibre', fibra_dietaria: 'fibre', fibra_alimentaria: 'fibre', fibra_total: 'fibre', fibra_dietetica_total: 'fibre', fibra_alimentaria_total: 'fibre',
+  almidon: 'starch', almidon_total: 'starch',
+  colesterol: 'cholesterol', agua: 'water', humedad: 'water',
+  sal: 'salt', sodio: 'sodium', potasio: 'potassium', calcio: 'calcium', magnesio: 'magnesium', fosforo: 'phosphorus', hierro: 'iron', hierro_total: 'iron',
+  cobre: 'copper', manganeso: 'manganese', selenio: 'selenium', yodo: 'iodine', yoduro: 'iodine',
+  tiamina: 'vitamin_b1', riboflavina: 'vitamin_b2', niacina: 'vitamin_b3', acido_pantotenico: 'vitamin_b5', biotina: 'vitamin_b7', cafeina: 'caffeine',
+  vitamina_a: 'vitamin_a', vitamina_b1: 'vitamin_b1', vitamina_b2: 'vitamin_b2', vitamina_b3: 'vitamin_b3', vitamina_b6: 'vitamin_b6', vitamina_b12: 'vitamin_b12',
+  vitamina_c: 'vitamin_c', acido_ascorbico: 'vitamin_c', vitamina_d: 'vitamin_d', vitamina_e: 'vitamin_e', vitamina_k: 'vitamin_k',
 }
 
-/** "Energy (kcal)" → "energy", "Saturated fat [g]" → "saturated_fat", "Energy, kJ" → "energy_kj" */
+/** Header words that mean energy, so "Energía (kJ)" is the kJ column and "Energía (kcal)" the kcal one. */
+const ENERGY_WORDS = new Set(['', 'energy', 'energia', 'valor_energetico'])
+
+/** "Energy (kcal)" → "energy", "Saturated fat [g]" → "saturated_fat", "Energy, kJ" → "energy_kj", "Proteínas (g)" → "proteinas" */
 export function key(header: string): string {
-  const h = header.replace(/^﻿/, '').trim().toLowerCase()
+  const h = header.replace(/^﻿/, '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   const unit = /\b(kj|kcal)\b/.exec(h)?.[1]
   const base = h
     .replace(/\(.*?\)|\[.*?\]/g, ' ')
-    .replace(/\b(per\s*100\s*(g|ml)|in\s*(g|mg|µg|mcg)|g|mg|µg|mcg|kcal|kj)\b/g, ' ')
+    .replace(/\b((per|por)\s*100\s*(g|ml)|(in|en)\s*(g|mg|µg|mcg)|g|mg|µg|mcg|kcal|kj)\b/g, ' ')
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_|_$/g, '')
-  if (unit === 'kj' && (base === 'energy' || base === '')) return 'energy_kj'
-  if (unit === 'kcal' && base === '') return 'energy'
+  if (unit === 'kj' && ENERGY_WORDS.has(base)) return 'energy_kj'
+  if (unit === 'kcal' && ENERGY_WORDS.has(base)) return base || 'energy'
   return base
 }
 
